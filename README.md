@@ -4,9 +4,9 @@
 
 # web-search-mcp
 
-**四层混合联网搜索与网页正文提取 MCP 服务器（Stateless Streamable HTTP）**
+**4-Layer Hybrid Web Search & Page Extraction MCP Server (Stateless Streamable HTTP)**
 
-**简体中文** · [English](./README_EN.md)
+**English** · [简体中文](./README_ZH.md)
 
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
@@ -14,27 +14,27 @@
 [![Docker Compose](https://img.shields.io/badge/Docker-Compose-2496ED.svg?logo=docker&logoColor=white)](https://docs.docker.com/compose/)
 [![Co-Created with Antigravity](https://img.shields.io/badge/Co--Created%20with-Antigravity%20%26%20Gemini-4285F4.svg?logo=googlegemini&logoColor=white)](#co-creation--credits)
 
-*专为接入第三方网关 / 非 Anthropic 模型（如 DeepSeek、Qwen、OpenCode Go 等）的 **Claude Code** 与各类 MCP 客户端打造，替代不可用的服务端内置 `WebSearch`，以单入口统一调度 5 个搜索引擎与 3 级网页抓取链路。*
+*Built for **Claude Code** (Desktop & CLI) and MCP clients running non-Anthropic models through third-party gateways (such as DeepSeek, Qwen, or OpenCode Go). Replaces Anthropic's unavailable server-side `WebSearch` with a single self-hosted endpoint orchestrating 5 search backends and a 3-stage Markdown page fetcher.*
 
 </div>
 
 ---
 
-## 为什么做这个项目？
+## Why This Project?
 
-当你在 **Claude Code 桌面版 / CLI** 中通过第三方网关使用 DeepSeek 等外部模型时，Claude Code 内置的 `WebSearch` 往往会失效——因为原生 `WebSearch` 是 Anthropic 的**服务端工具（server-side tool）**，第三方网关和外部模型无法在服务端执行它。
+When routing **Claude Code** through a third-party API gateway to models like DeepSeek, the built-in `WebSearch` tool breaks—because native `WebSearch` is an Anthropic **server-side tool** that third-party gateways and external models cannot execute.
 
-`web-search-mcp` 在你的 VPS 上以 Docker 一键部署一个**无状态 Streamable HTTP MCP 服务端**，把联网搜索与网页正文提取转为标准客户端 Tool Call：
+`web-search-mcp` deploys a **stateless Streamable HTTP MCP server** on your VPS via Docker Compose, turning web search and webpage extraction into standard client-side MCP tool calls:
 
-- **单入口全托管**：客户端只需配置 **1 个 MCP 地址**，所有搜索流量从 VPS 发出，无需本机折腾代理或存放各家 API Key。
-- **零断连设计**：启用 `FastMCP(stateless_http=True)`，笔记本休眠唤醒或网络切换不会出现 `Session not found`。
-- **防“硬凑结果”自动兜底**：内置中英文分词相关性复核与 YouTube 异常填充检测，L1 免费层空结果或质量可疑时自动切到 L2 Tavily 兜底。
-- **多 Key 轮换与冷却池**：支持 TinyFish 与 Tavily 逗号分隔多 Key 自动轮询；遇 `429` 冷却 60 秒、遇 `401/402/403` 或额度耗尽冷却 24 小时并自动排除重试。
-- **统一 CSV 记账与安全防护**：全引擎自动写入标准 CSV 用量日志；强制 Bearer Token 鉴权、DNS Rebinding 白名单与 `web_fetch` SSRF 私有 IP 拦截。
+- **Single Unified Endpoint**: Configure just **1 remote MCP server** in your client. All outbound search traffic exits from your VPS—no local proxy juggling and no scattered API keys on your laptop.
+- **Zero Session Drops**: Powered by `FastMCP(stateless_http=True)`, so laptop sleep/wake cycles and network transitions never trigger `Session not found` errors.
+- **Anti-Filler Auto-Fallback**: Built-in bilingual (EN + CJK) token-overlap scoring and YouTube filler anomaly detection automatically escalate empty or low-relevance L1 results to the L2 Tavily fallback layer.
+- **Multi-Key Rotation & Cooldown Pool**: Supports comma-separated key pools for both TinyFish and Tavily. Automatically cools down keys for 60s on HTTP `429` or 24h on `401/402/403`/quota errors while transparently failing over to healthy keys.
+- **Unified Usage Logging & Security Hardening**: Logs every backend call to a standard CSV usage log; enforces Bearer Token auth, DNS rebinding host allowlists, and SSRF private-IP blocking on `web_fetch`.
 
 ---
 
-## 四层五引擎架构
+## 4-Layer, 5-Engine Architecture
 
 ```mermaid
 flowchart LR
@@ -61,31 +61,31 @@ flowchart LR
     Server -->|"Last-Resort Markdown Fetch"| Direct
 ```
 
-| 层级 | 引擎 | 适用场景与触发策略 | 配额 / 密钥 |
+| Layer | Engine | Best For & Routing Behavior | Quota / Keys |
 | :--- | :--- | :--- | :--- |
-| **L1 默认首选** | **TinyFish** + **自建 SearXNG** | 精确关键词搜索（中英文、报错、产品、实体）+ 批量网页抓取（支持 JS 渲染与 X 推文全文 Markdown）；TinyFish 触及软限流或未配 Key 时无缝降级至本地 SearXNG | TinyFish 免费层 30 搜/分、150 抓/分（支持多 Key）；SearXNG 自建零限额免 Key |
-| **L2 精确兜底** | **Tavily**（多 Key 轮换池） | L1 返回空结果、报错、或启发式复核判定疑似“硬凑结果”时自动触发；也支持双引擎交叉验证 | 免费层 1000 credits/月/Key，支持逗号分隔多 Key 自动轮换 |
-| **L3 语义与图谱** | **Exa**（`mcp.exa.ai/mcp`） | 模糊回忆、语义匹配、人物/技术关系链、以及 `web_fetch_exa` 抓取备选 | 官方远程 MCP 自带匿名免费层；可选填 `EXA_API_KEY` 提额 |
-| **L4 时效与综述** | **Parallel**（`search.parallel.ai/mcp`） | 最新新闻、官方一手源、多 query 聚合综述 | 官方远程 MCP 自带匿名免费层 |
-| **抓取最终兜底** | **Direct Fetch**（`httpx` + `trafilatura`） | TinyFish 与 Exa 均抓取失败时，由 VPS 本地直接提取干净 Markdown 正文 | 零成本、免 Key、内置 SSRF 防护 |
+| **L1 Default Primary** | **TinyFish** + **Self-Hosted SearXNG** | Precise keyword queries (entities, errors, docs, EN/ZH) + batch page/X-tweet Markdown fetching (with JS rendering). Falls back seamlessly to private SearXNG when TinyFish hits soft rate limits or has no key configured. | TinyFish free tier: 30 searches/min, 150 fetches/min (multi-key ready); SearXNG: unlimited, no key needed |
+| **L2 Exact Fallback** | **Tavily** (Multi-Key Pool) | Triggered automatically when L1 returns empty, errors out, or fails relevance/anti-filler checks; also available explicitly for dual-engine cross-verification. | Free tier: 1,000 credits/month per key; comma-separated rotation |
+| **L3 Semantic & Graph** | **Exa** (`mcp.exa.ai/mcp`) | Semantic retrieval, vague recall, person/technology relationship graphs, and `web_fetch_exa` page extraction backup. | Built-in anonymous free tier; optional `EXA_API_KEY` for higher limits |
+| **L4 Freshness & Synthesis** | **Parallel** (`search.parallel.ai/mcp`) | Breaking news, official primary sources, and multi-query synthesis. | Built-in anonymous free tier |
+| **Last-Resort Fetch** | **Direct Fetch** (`httpx` + `trafilatura`) | Local Markdown extraction on the VPS if both TinyFish Fetch and Exa `web_fetch_exa` fail. | Free, no key required, SSRF-protected |
 
 ---
 
-## 暴露的 MCP 工具
+## Exposed MCP Tools
 
-接口收敛为 3 个清晰工具，减轻模型选工具负担，同时通过 MCP `instructions` 自动下发四层选型策略与 7 条搜索质量防线（时间窗门禁、约束清单、来源类型矩阵、确定/疑似/未找到置信度分级、双引擎交叉验证等）：
+The interface is intentionally streamlined into **3 clean tools** to minimize tool-selection overhead for LLMs, paired with built-in MCP `instructions` encoding the routing matrix and 7 search quality guardrails (recency timestamp gate, constraint checklist, source-type matrix, confidence grading, dual-engine convergence, etc.):
 
-| 工具名 | 核心参数 | 说明 |
+| Tool | Key Parameters | Description |
 | :--- | :--- | :--- |
-| `web_search` | `query`, `engine="auto"\|"tinyfish"\|"searxng"\|"tavily"\|"exa"\|"parallel"`, `max_results`, `depth`, `topic`, `time_range`, `queries` | 默认 `auto` 执行 `TinyFish / SearXNG -> 质量检测 -> Tavily 自动兜底`，也支持按场景直指引擎 |
-| `web_fetch` | `urls`（单 URL 或最多 5 个 URL 列表）, `engine="auto"\|"tinyfish"\|"exa"\|"direct"`, `max_chars_per_url` | 批量抓取网页与 X 推文全文，输出干净 Markdown 并按字符预算截断保护上下文 |
-| `search_status` | 无 | 实时返回 5 个引擎连通性、多 Key 池可用/冷却状态、缓存命中率及今日/当月调用统计 |
+| `web_search` | `query`, `engine="auto"\|"tinyfish"\|"searxng"\|"tavily"\|"exa"\|"parallel"`, `max_results`, `depth`, `topic`, `time_range`, `queries` | Default `auto` runs `TinyFish / SearXNG -> relevance check -> Tavily fallback`; any engine can also be targeted directly |
+| `web_fetch` | `urls` (single URL or list of up to 5), `engine="auto"\|"tinyfish"\|"exa"\|"direct"`, `max_chars_per_url` | Batch-fetches webpages and X/Twitter full tweets as clean Markdown with character-budget truncation |
+| `search_status` | *(none)* | Returns live health of all 5 backends, key pool status/cooldowns, cache hit rates, and today/month usage counts |
 
 ---
 
-## 快速部署（Docker Compose）
+## Quick Start (Docker Compose)
 
-### 1. 克隆仓库并准备配置文件
+### 1. Clone and Prepare Config Templates
 
 ```bash
 git clone https://github.com/Lappio/web-search-mcp.git
@@ -96,43 +96,43 @@ cp searxng/settings.yml.example searxng/settings.yml
 chmod 600 .env
 ```
 
-### 2. 生成密钥并填写 `.env`
+### 2. Generate Secrets & Configure `.env`
 
-生成随机 `MCP_AUTH_TOKEN` 与 `SEARXNG_SECRET_KEY`：
+Generate strong random values for `MCP_AUTH_TOKEN` and `SEARXNG_SECRET_KEY`:
 
 ```bash
-# 生成 MCP Bearer Token
+# Generate MCP Bearer Token
 openssl rand -base64 32 | tr '+/' '-_' | tr -d '='
 
-# 生成 SearXNG Secret Key（同步填入 .env 与 searxng/settings.yml）
+# Generate SearXNG Secret Key (put in both .env and searxng/settings.yml)
 openssl rand -hex 32
 ```
 
-编辑 `.env`（**即使暂不填外部 API Key，也能靠自建 SearXNG + Exa/Parallel 免费层 + 本地直抓立刻跑通**）：
+Edit `.env` (**even without external API keys, the stack runs out of the box using self-hosted SearXNG + Exa/Parallel free tiers + local Trafilatura**):
 
 ```dotenv
-MCP_AUTH_TOKEN=<刚才生成的随机 Token>
-SEARXNG_SECRET_KEY=<刚才生成的 64 位 hex>
+MCP_AUTH_TOKEN=<generated-random-token>
+SEARXNG_SECRET_KEY=<generated-64-char-hex>
 
-# L1 默认首选（支持逗号分隔多 Key 轮换，免费注册免绑卡）
+# L1 Primary (comma-separated for multi-key rotation; free tier needs no credit card)
 TINYFISH_API_KEYS=sk-tinyfish-key1,sk-tinyfish-key2
 
-# L2 精确兜底（支持逗号分隔多 Key 轮换）
+# L2 Fallback (comma-separated for multi-key rotation)
 TAVILY_API_KEYS=tvly-key1,tvly-key2
 
-# L3 / L4 远程 MCP（留空即可走官方匿名免费层）
+# L3 / L4 Remote MCPs (leave blank to use official anonymous free tiers)
 EXA_MCP_URL=https://mcp.exa.ai/mcp
 EXA_API_KEY=
 PARALLEL_MCP_URL=https://search.parallel.ai/mcp
 PARALLEL_API_KEY=
 
-# 允许访问的 Host 白名单（如你的 Tailscale 域名或反代域名）
+# Allowed Host headers (add your Tailscale hostname or reverse proxy domain)
 MCP_ALLOWED_HOSTS=your-vps.tailnet.ts.net,127.0.0.1,localhost
 ```
 
-同时将 `searxng/settings.yml` 中的 `secret_key` 替换为你生成的随机 hex。
+Also replace `secret_key` in `searxng/settings.yml` with your generated hex secret.
 
-### 3. 启动容器
+### 3. Start Services
 
 ```bash
 mkdir -p data && sudo chown -R 10001:10001 data
@@ -140,29 +140,29 @@ docker compose up -d --build
 docker compose ps
 ```
 
-验证本地健康检查：
+Verify the local health check:
 
 ```bash
 curl -s http://127.0.0.1:8765/health
-# 期望输出: {"status":"ok"}
+# Expected: {"status":"ok"}
 ```
 
-### 4. 安全暴露 HTTPS（推荐 Tailscale Serve）
+### 4. Expose Over HTTPS (Recommended: Tailscale Serve)
 
-本服务默认仅绑定 `127.0.0.1:8765`，不直接暴露公网端口。推荐通过 **Tailscale Serve** 提供仅 Tailnet 内网可访问的合法 HTTPS 证书（零公网暴露、不占用公网 443）：
+Both containers bind strictly to `127.0.0.1` by default. The cleanest way to expose trusted HTTPS with zero public port exposure (and without conflicting with existing public `:443` services) is **Tailscale Serve**:
 
 ```bash
 sudo tailscale serve --bg --https=8444 http://127.0.0.1:8765
 tailscale serve status
 ```
 
-*(也可使用 Caddy、Nginx 或 Cloudflare Tunnel 反向代理到 `http://127.0.0.1:8765`，并将域名加入 `.env` 的 `MCP_ALLOWED_HOSTS`。)*
+*(You can also reverse-proxy `http://127.0.0.1:8765` via Caddy, Nginx, or Cloudflare Tunnel—just add your hostname to `MCP_ALLOWED_HOSTS` in `.env`.)*
 
 ---
 
-## 接入 Claude Code（桌面版 & CLI）
+## Connecting Claude Code (Desktop & CLI)
 
-### 1. 注册远程 MCP
+### 1. Register the Remote MCP Server
 
 ```bash
 claude mcp add --scope user --transport http vps-search \
@@ -170,7 +170,7 @@ claude mcp add --scope user --transport http vps-search \
   --header "Authorization: Bearer <YOUR_MCP_AUTH_TOKEN>"
 ```
 
-或手动合并到 `~/.claude.json`：
+Or merge manually into `~/.claude.json`:
 
 ```json
 {
@@ -186,9 +186,9 @@ claude mcp add --scope user --transport http vps-search \
 }
 ```
 
-### 2. 屏蔽失效的内置 `WebSearch` 并自动放行本 MCP
+### 2. Disable Built-in `WebSearch` & Auto-Allow This MCP
 
-在 `~/.claude/settings.json` 中合并以下权限规则（如果希望抓网页也全走 TinyFish / Exa，可一并将 `"WebFetch"` 加入 `deny`）：
+Merge the following into `~/.claude/settings.json` (optionally add `"WebFetch"` to `deny` as well if you want all page & X-tweet fetches routed through your VPS):
 
 ```json
 {
@@ -203,63 +203,65 @@ claude mcp add --scope user --transport http vps-search \
 }
 ```
 
-重启 Claude Code 后执行 `/mcp`，看到 `vps-search` 显示已连接并列出 `web_search`、`web_fetch`、`search_status` 即可使用。
+Restart Claude Code and run `/mcp`—once `vps-search` shows as connected with `web_search`, `web_fetch`, and `search_status`, you are ready to go.
 
 ---
 
-## 常见问题（Troubleshooting）
+## Troubleshooting
 
-- **电脑开了代理软件（Clash / Surge 等）导致连不上 Tailscale 域名**：将 `*.ts.net` 与 `100.64.0.0/10` 加入代理直连/绕过规则后，在浏览器访问 `https://<your-vps>.ts.net:8444/health` 确认返回 `{"status":"ok"}`。
-- **模型依然优先调用内置 `WebFetch`**：将 `~/.claude/settings.json` 中的 `permissions.deny` 设为 `["WebSearch", "WebFetch"]`，强制网页与 X 推文抓取也全部走 VPS 的 `web_fetch`。
-- **更新或新增 API Key**：直接修改 `.env` 中的 `TINYFISH_API_KEYS` 或 `TAVILY_API_KEYS`（逗号分隔），然后执行 `docker compose up -d --force-recreate search-mcp` 即可生效。
+- **Local proxy software (Clash / Surge / etc.) blocks Tailscale access**: Add `*.ts.net` and `100.64.0.0/10` to your proxy bypass/direct list, then verify `https://<your-vps>.ts.net:8444/health` returns `{"status":"ok"}` in your browser.
+- **Model still prefers built-in `WebFetch`**: Set `"deny": ["WebSearch", "WebFetch"]` in `~/.claude/settings.json` so webpage and tweet extraction also go through `vps-search`.
+- **Adding or rotating API keys**: Update `TINYFISH_API_KEYS` or `TAVILY_API_KEYS` in `.env` and run `docker compose up -d --force-recreate search-mcp`.
 
 ---
 
-## 开发与测试
+## Development & Testing
 
-在容器内运行完整单元测试（覆盖多 Key 轮换、429 冷却排除、滑动窗口限流、防硬凑检测、Tavily 自动兜底、SearXNG 降级、抓取级联与 CSV 记账）：
+Run the full unit test suite inside the container (covering multi-key rotation, 429 cooldown failover, sliding-window rate limits, anti-filler detection, Tavily/SearXNG fallbacks, fetch cascading, and CSV usage logging):
 
 ```bash
 docker exec search-mcp-server python3 -m pytest -v
 ```
 
-### 目录结构
+### Project Structure
 
 ```text
 web-search-mcp/
 ├── assets/
-│   └── banner.jpg                  # 项目封面架构图
-├── docker-compose.yml              # SearXNG + search-mcp 编排
-├── .env.example                    # 环境变量模板
+│   └── banner.jpg                  # Hero architecture banner
+├── docker-compose.yml              # SearXNG + search-mcp orchestration
+├── .env.example                    # Environment configuration template
 ├── searxng/
-│   └── settings.yml.example        # 私有 SearXNG 脱敏配置模板
+│   └── settings.yml.example        # Sanitized private SearXNG config template
 ├── data/
-│   └── .gitkeep                    # 运行期自动生成 usage.log（已 gitignore）
+│   └── .gitkeep                    # Runtime CSV usage.log lives here (gitignored)
+├── README.md                       # English documentation (homepage)
+├── README_ZH.md                    # Chinese documentation
 └── mcp_server/
     ├── Dockerfile
     ├── requirements.txt
     ├── app/
-    │   ├── config.py               # 环境变量配置
-    │   ├── key_pool.py             # 多 Key 轮换池 + 冷却状态机 + 滑动窗口限流
-    │   ├── cache.py                # 内存 TTL LRU 缓存
-    │   ├── usage_log.py            # 统一 CSV 记账与统计
-    │   ├── router.py               # 四层路由 + 防“硬凑结果”检测 + 级联抓取
-    │   ├── server.py               # FastMCP Stateless HTTP + Bearer 鉴权 + 7 条 Hard Rules
+    │   ├── config.py               # Environment config loader
+    │   ├── key_pool.py             # Multi-key rotation, cooldowns & sliding-window limits
+    │   ├── cache.py                # In-memory TTL LRU cache
+    │   ├── usage_log.py            # Thread-safe CSV usage logger & summaries
+    │   ├── router.py               # 4-layer router, relevance checks & fetch cascade
+    │   ├── server.py               # FastMCP Stateless HTTP, Bearer auth & instructions
     │   └── providers/
     │       ├── tinyfish.py         # TinyFish Search & Batch Fetch
-    │       ├── searxng.py          # 本地 SearXNG JSON API
-    │       ├── tavily.py           # Tavily Search 多 Key 轮换
-    │       ├── remote_mcp.py       # Exa & Parallel 远程 Streamable HTTP MCP 代理
-    │       └── direct_fetch.py     # 本地 httpx + Trafilatura（含 SSRF 校验）
+    │       ├── searxng.py          # Local SearXNG JSON API client
+    │       ├── tavily.py           # Tavily Search API with KeyPool rotation
+    │       ├── remote_mcp.py       # Streamable HTTP proxy for Exa & Parallel MCPs
+    │       └── direct_fetch.py     # Local httpx + Trafilatura with SSRF protection
     └── tests/
-        └── test_core.py            # 核心路由、池化、降级与日志单元测试
+        └── test_core.py            # Core routing, pooling, fallback & logging tests
 ```
 
 ---
 
 ## Co-Creation & Credits
 
-本项目由 **[Lappio](https://github.com/Lappio)** 与 **Antigravity (Gemini)** 共同设计、构建并打磨开源文档：
+Co-designed, engineered, and documented by **[Lappio](https://github.com/Lappio)** and **Antigravity (Gemini)**:
 
 - **Architecture, Multi-Engine Routing & Engineering**: Lappio & Antigravity (Gemini)
 - **Upstream Search & Extraction Ecosystem**: [Model Context Protocol (MCP)](https://modelcontextprotocol.io/), [SearXNG](https://github.com/searxng/searxng), [TinyFish](https://www.tinyfish.ai/), [Tavily](https://tavily.com/), [Exa](https://exa.ai/), [Parallel](https://parallel.ai/), [Trafilatura](https://github.com/adbar/trafilatura)
@@ -268,4 +270,4 @@ web-search-mcp/
 
 ## License
 
-基于 [MIT License](./LICENSE) 开源。
+Released under the [MIT License](./LICENSE).
