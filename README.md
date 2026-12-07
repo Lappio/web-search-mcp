@@ -205,6 +205,14 @@ claude mcp add --scope user --transport http vps-search \
 
 ---
 
+## 常见问题（Troubleshooting）
+
+- **电脑开了代理软件（Clash / Surge 等）导致连不上 Tailscale 域名**：将 `*.ts.net` 与 `100.64.0.0/10` 加入代理直连/绕过规则后，在浏览器访问 `https://<your-vps>.ts.net:8444/health` 确认返回 `{"status":"ok"}`。
+- **模型依然优先调用内置 `WebFetch`**：将 `~/.claude/settings.json` 中的 `permissions.deny` 设为 `["WebSearch", "WebFetch"]`，强制网页与 X 推文抓取也全部走 VPS 的 `web_fetch`。
+- **更新或新增 API Key**：直接修改 `.env` 中的 `TINYFISH_API_KEYS` 或 `TAVILY_API_KEYS`（逗号分隔），然后执行 `docker compose up -d --force-recreate search-mcp` 即可生效。
+
+---
+
 ## 开发与测试
 
 在容器内运行完整单元测试（覆盖多 Key 轮换、429 冷却排除、滑动窗口限流、防硬凑检测、Tavily 自动兜底、SearXNG 降级、抓取级联与 CSV 记账）：
