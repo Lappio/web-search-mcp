@@ -16,6 +16,8 @@
 
 *专为接入第三方网关 / 非 Anthropic 模型（如 DeepSeek、Qwen、OpenCode Go 等）的 **Claude Code** 与各类 MCP 客户端打造，替代不可用的服务端内置 `WebSearch`，以单入口统一调度 5 个搜索引擎与 3 级网页抓取链路。*
 
+[四层架构](#四层五引擎架构) · [MCP 工具](#暴露的-mcp-工具) · [快速部署](#快速部署docker-compose) · [接入 Claude Code](#接入-claude-code桌面版--cli) · [常见问题](#常见问题troubleshooting)
+
 </div>
 
 ---

@@ -16,6 +16,8 @@
 
 *Built for **Claude Code** (Desktop & CLI) and MCP clients running non-Anthropic models through third-party gateways (such as DeepSeek, Qwen, or OpenCode Go). Replaces Anthropic's unavailable server-side `WebSearch` with a single self-hosted endpoint orchestrating 5 search backends and a 3-stage Markdown page fetcher.*
 
+[Architecture](#4-layer-5-engine-architecture) · [MCP Tools](#exposed-mcp-tools) · [Quick Start](#quick-start-docker-compose) · [Claude Code Setup](#connecting-claude-code-desktop--cli) · [Troubleshooting](#troubleshooting)
+
 </div>
 
 ---
