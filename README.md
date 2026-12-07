@@ -6,6 +6,8 @@
 
 **四层混合联网搜索与网页正文提取 MCP 服务器（Stateless Streamable HTTP）**
 
+**简体中文** · [English](./README_EN.md)
+
 [![License: MIT](https://img.shields.io/badge/License-MIT-emerald.svg)](./LICENSE)
 [![Python 3.12](https://img.shields.io/badge/Python-3.12-3776AB.svg?logo=python&logoColor=white)](https://www.python.org/)
 [![MCP Streamable HTTP](https://img.shields.io/badge/MCP-Streamable%20HTTP-6366F1.svg)](https://modelcontextprotocol.io/)
