@@ -1,0 +1,23 @@
+# Secrets & runtime config (NEVER commit)
+.env
+.env.*
+!.env.example
+searxng/settings.yml
+
+# Runtime data & logs
+data/*
+!data/.gitkeep
+*.log
+
+# Python & test caches
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.venv/
+venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
